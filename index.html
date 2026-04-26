@@ -3,25 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="google-site-verification" content="qE0FgXC0k-U_WNA2YFi0U9vm_28JJOjjTMVbOHvQxOM" />
-    <title>포켓몬 종족값 VS</title>
-    
+    <title>포켓몬 종족값 VS 프로 (통합본)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700;900&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
-    
+    <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@700;900&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
     <script>
         tailwind.config = {
             theme: {
                 extend: {
-                    fontFamily: {
-                        'oswald': ['Oswald', 'sans-serif'],
-                        'noto': ['Noto Sans KR', 'sans-serif'],
-                    },
-                    colors: {
-                        neonLeft: '#22d3ee',
-                        neonRight: '#d946ef',
-                    }
+                    fontFamily: { 'oswald': ['Oswald', 'sans-serif'], 'noto': ['Noto Sans KR', 'sans-serif'] },
+                    colors: { neonLeft: '#22d3ee', neonRight: '#d946ef', accent: '#facc15' }
                 }
             }
         }
@@ -30,438 +21,431 @@
         ::-webkit-scrollbar { width: 8px; }
         ::-webkit-scrollbar-track { background: #1f2937; }
         ::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 4px; }
-        ::-webkit-scrollbar-thumb:hover { background: #6b7280; }
-        
         body { background-color: #0f172a; -webkit-font-smoothing: antialiased; }
-        
-        .stat-bar-fill {
-            transition: width 1s cubic-bezier(0.4, 0, 0.2, 1);
+        .stat-bar-fill { transition: width 0.3s ease; }
+        .rank-btn { @apply w-6 h-6 flex items-center justify-center rounded bg-gray-700 hover:bg-gray-600 text-[10px] font-bold transition-all; }
+        .mod-active { @apply bg-accent text-black border-accent !important; }
+        .burn-active { @apply bg-red-600 text-white border-red-600 shadow-[0_0_10px_rgba(220,38,38,0.5)] !important; }
+        .suggestion-list { 
+            position: absolute; top: 100%; left: 0; width: 100%; 
+            background: #111827; border: 1px solid #374151; border-top: none;
+            border-radius: 0 0 1rem 1rem; z-index: 200; max-height: 240px; overflow-y: auto; shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
         }
-        
-        .card-hover {
-            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        .suggestion-item { @apply px-5 py-3 hover:bg-gray-800 cursor-pointer text-sm border-b border-gray-700/50 last:border-0 font-bold text-gray-300; }
+        .text-crisp { text-shadow: 1px 1px 1px rgba(0,0,0,0.8); }
+        .ability-node { position: relative; cursor: help; }
+        .ability-tooltip {
+            position: absolute; bottom: 125%; left: 50%; transform: translateX(-50%);
+            width: 220px; background: rgba(0,0,0,0.95); color: #fff; text-align: center;
+            padding: 10px; border-radius: 10px; border: 1px solid #4b5563;
+            font-size: 11px; z-index: 100; pointer-events: none; opacity: 0;
+            transition: opacity 0.2s; box-shadow: 0 10px 25px rgba(0,0,0,0.5);
         }
-        .card-hover:hover {
-            transform: translateY(-5px);
-        }
-        
-        .vs-container { left: 50.5%; }
-        
-        /* 텍스트를 또렷하게 만들어주는 커스텀 클래스 */
-        .text-crisp { text-shadow: 1px 1px 1px rgba(0,0,0,0.9); }
+        .ability-node:hover .ability-tooltip { opacity: 1; }
+        /* Toast Notification Style */
+        #toast-container { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 1000; }
+        .toast { background: rgba(0,0,0,0.9); border-left: 4px solid #facc15; color: white; padding: 12px 24px; border-radius: 12px; margin-top: 10px; font-weight: bold; animation: fadeInUp 0.3s; box-shadow: 0 10px 15px rgba(0,0,0,0.3); }
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
     </style>
 </head>
-<body class="text-white font-noto min-h-screen flex flex-col items-center py-10 px-4 overflow-x-hidden">
+<body class="text-white font-noto min-h-screen py-6 px-4" onclick="closeAllSuggestions()">
 
-    <header class="mb-10 text-center">
-        <h1 class="text-5xl md:text-6xl font-black italic tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-white to-fuchsia-500 drop-shadow-[0_0_10px_rgba(255,255,255,0.3)]">
+    <div id="toast-container"></div>
+
+    <div class="fixed top-4 right-4 z-50">
+        <button onclick="handleRandomMatch()" class="bg-gray-800 border border-gray-600 p-3 rounded-full hover:scale-110 shadow-lg">🎲</button>
+    </div>
+
+    <header class="mb-10 text-center pt-4">
+        <h1 class="text-5xl md:text-6xl font-black italic tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-white to-fuchsia-500 drop-shadow-[0_0_15px_rgba(255,255,255,0.3)]">
             포켓몬 종족값 VS
         </h1>
-        <p class="text-gray-400 mt-2 tracking-widest font-bold">종족값을 비교해 보세요!</p>
     </header>
 
-    <main class="w-full max-w-6xl flex flex-col lg:flex-row items-center justify-between relative gap-10 lg:gap-0 z-10">
+    <nav class="flex justify-center gap-8 mb-8">
+        <button onclick="switchTab('vs')" id="tab-vs" class="pb-2 text-xl font-black border-b-4 border-accent text-accent uppercase italic">VS ARENA</button>
+        <button onclick="switchTab('matcher')" id="tab-matcher" class="pb-2 text-xl font-black border-b-4 border-transparent text-gray-500 hover:text-white uppercase italic">TEAM MATCHER</button>
+    </nav>
+
+    <div id="view-vs" class="w-full max-w-7xl mx-auto">
+        <main class="relative flex flex-col lg:flex-row items-start justify-between gap-10">
+            <section id="card-left" class="flex-1 w-full bg-gray-800/80 backdrop-blur-md rounded-[2.5rem] p-8 border-t-8 border-neonLeft relative shadow-2xl">
+                <div class="flex gap-2 mb-8 relative">
+                    <div class="relative flex-1">
+                        <input type="text" id="input-left" autocomplete="off" oninput="handleAutocompleteDebounced('left', this.value)" onkeypress="if(event.key==='Enter')handleSearch('left', this.value)" class="w-full bg-gray-900 border border-gray-700 px-5 py-4 rounded-2xl outline-none focus:border-neonLeft" placeholder="포켓몬 이름(한글/영문)">
+                        <div id="suggest-left" class="suggestion-list hidden"></div>
+                    </div>
+                    <button onclick="handleSearch('left', document.getElementById('input-left').value)" class="bg-neonLeft text-gray-900 px-6 py-4 rounded-2xl font-black">검색</button>
+                </div>
+                <div class="flex flex-col items-center mb-6">
+                    <div class="relative w-full h-64 flex justify-center items-center mb-6">
+                        <div id="total-left" class="absolute top-0 left-0 bg-accent text-black font-oswald font-black text-3xl px-4 py-2 rounded-2xl z-20 hidden flex-col items-center shadow-xl">
+                            <span class="text-[10px] leading-none uppercase tracking-widest">TOTAL</span><span class="val"></span>
+                        </div>
+                        <img id="img-left" src="" class="h-full object-contain z-10 hidden" loading="lazy">
+                        <div class="absolute bottom-0 right-0 flex flex-col gap-2">
+                            <button onclick="toggleShiny('left')" id="shiny-left" class="bg-gray-700 p-2 rounded-full border border-gray-600 text-sm">✨</button>
+                            <button onclick="playCry('left')" class="bg-gray-700 p-2 rounded-full border border-gray-600 text-sm">🔊</button>
+                        </div>
+                    </div>
+                    <h2 id="name-left" class="bg-black/80 backdrop-blur-lg px-8 py-3 rounded-full border border-gray-600 font-black text-2xl hidden shadow-2xl"></h2>
+                </div>
+                <div id="types-left" class="flex justify-center gap-2 mb-4 min-h-[34px]"></div>
+                <div id="abilities-left" class="flex justify-center flex-wrap gap-2 mb-5 min-h-[30px]"></div>
+                <div id="mega-container-left" class="flex flex-wrap justify-center gap-2 mb-8"></div>
+                <div class="bg-gray-900/60 p-5 rounded-3xl border border-gray-700 mb-6 space-y-4">
+                    <div class="flex justify-between items-center px-1">
+                        <select onchange="updateNature('left', this.value)" id="nature-left" class="bg-gray-800 text-[10px] font-black border border-gray-600 rounded px-2 py-1 text-accent outline-none"></select>
+                        <div class="flex gap-1.5">
+                            <button onclick="toggleMod('left', 'burn')" id="mod-left-burn" class="px-3 py-1.5 border border-gray-600 rounded-lg text-[10px] font-black">화상</button>
+                            <button onclick="toggleMod('left', 'para')" id="mod-left-para" class="px-3 py-1.5 border border-gray-600 rounded-lg text-[10px] font-black">마비</button>
+                            <button onclick="toggleMod('left', 'scarf')" id="mod-left-scarf" class="px-3 py-1.5 border border-gray-600 rounded-lg text-[10px] font-black">스카프</button>
+                        </div>
+                    </div>
+                    <div id="stats-left" class="space-y-4"></div>
+                </div>
+                <div class="bg-gray-950/50 rounded-3xl overflow-hidden border border-gray-700">
+                    <div class="flex border-b border-gray-700">
+                        <button id="btn-def-left" class="flex-1 py-3 text-[11px] font-black bg-white text-black" onclick="toggleEffectiveness('left', 'def')">방어 상성</button>
+                        <button id="btn-off-left" class="flex-1 py-3 text-[11px] font-black text-gray-500" onclick="toggleEffectiveness('left', 'off')">공격 상성</button>
+                    </div>
+                    <div id="eff-def-left" class="p-6 space-y-4"><div id="weakness-left" class="flex flex-wrap gap-2 justify-center"></div><div id="resistance-left" class="flex flex-wrap gap-2 justify-center"></div></div>
+                    <div id="eff-off-left" class="p-6 space-y-4 hidden"><div id="super-effective-left" class="flex flex-wrap gap-2 justify-center"></div><div id="not-effective-left" class="flex flex-wrap gap-2 justify-center"></div></div>
+                </div>
+            </section>
+
+            <div class="lg:absolute lg:left-1/2 lg:top-[40%] lg:-translate-x-1/2 lg:-translate-y-1/2 z-30 flex justify-center py-4">
+                <div class="w-24 h-24 bg-gray-950 rounded-full flex justify-center items-center border-4 border-gray-800 shadow-2xl">
+                    <span class="text-5xl font-oswald font-black italic text-transparent bg-clip-text bg-gradient-to-br from-yellow-400 to-red-600">VS</span>
+                </div>
+            </div>
+
+            <section id="card-right" class="flex-1 w-full bg-gray-800/80 backdrop-blur-md rounded-[2.5rem] p-8 border-t-8 border-neonRight relative shadow-2xl">
+                <div class="flex gap-2 mb-8 relative">
+                    <div class="relative flex-1">
+                        <input type="text" id="input-right" autocomplete="off" oninput="handleAutocompleteDebounced('right', this.value)" onkeypress="if(event.key==='Enter')handleSearch('right', this.value)" class="w-full bg-gray-900 border border-gray-700 px-5 py-4 rounded-2xl outline-none focus:border-neonRight" placeholder="포켓몬 이름(한글/영문)">
+                        <div id="suggest-right" class="suggestion-list hidden"></div>
+                    </div>
+                    <button onclick="handleSearch('right', document.getElementById('input-right').value)" class="bg-neonRight text-gray-900 px-6 py-4 rounded-2xl font-black shadow-lg">검색</button>
+                </div>
+                <div class="flex flex-col items-center mb-6">
+                    <div class="relative w-full h-64 flex justify-center items-center mb-6">
+                        <div id="total-right" class="absolute top-0 right-0 bg-accent text-black font-oswald font-black text-4xl px-4 py-2 rounded-2xl z-20 hidden flex-col items-center shadow-xl">
+                            <span class="text-[10px] leading-none uppercase tracking-widest">TOTAL</span><span class="val"></span>
+                        </div>
+                        <img id="img-right" src="" class="h-full object-contain z-10 hidden" loading="lazy">
+                        <div class="absolute bottom-0 left-0 flex flex-col gap-2">
+                            <button onclick="toggleShiny('right')" id="shiny-right" class="bg-gray-700 p-2 rounded-full border border-gray-600 text-sm">✨</button>
+                            <button onclick="playCry('right')" class="bg-gray-700 p-2 rounded-full border border-gray-600 text-sm">🔊</button>
+                        </div>
+                    </div>
+                    <h2 id="name-right" class="bg-black/80 backdrop-blur-lg px-8 py-3 rounded-full border border-gray-600 font-black text-2xl hidden shadow-2xl"></h2>
+                </div>
+                <div id="types-right" class="flex justify-center gap-2 mb-4 min-h-[34px]"></div>
+                <div id="abilities-right" class="flex justify-center flex-wrap gap-2 mb-5"></div>
+                <div id="mega-container-right" class="flex flex-wrap justify-center gap-2 mb-8"></div>
+                <div class="bg-gray-900/60 p-5 rounded-3xl border border-gray-700 mb-6 space-y-4 shadow-inner">
+                    <div class="flex justify-between items-center px-1">
+                        <select onchange="updateNature('right', this.value)" id="nature-right" class="bg-gray-800 text-[10px] font-black border border-gray-600 rounded px-2 py-1 text-accent outline-none"></select>
+                        <div class="flex gap-1.5">
+                            <button onclick="toggleMod('right', 'burn')" id="mod-right-burn" class="px-3 py-1.5 border border-gray-600 rounded-lg text-[10px] font-black">화상</button>
+                            <button onclick="toggleMod('right', 'para')" id="mod-right-para" class="px-3 py-1.5 border border-gray-600 rounded-lg text-[10px] font-black">마비</button>
+                            <button onclick="toggleMod('right', 'scarf')" id="mod-right-scarf" class="px-3 py-1.5 border border-gray-600 rounded-lg text-[10px] font-black">스카프</button>
+                        </div>
+                    </div>
+                    <div id="stats-right" class="space-y-4"></div>
+                </div>
+                <div class="bg-gray-950/50 rounded-3xl overflow-hidden border border-gray-700 shadow-inner">
+                    <div class="flex border-b border-gray-700">
+                        <button id="btn-def-right" class="flex-1 py-3 text-[11px] font-black bg-white text-black" onclick="toggleEffectiveness('right', 'def')">방어 상성</button>
+                        <button id="btn-off-right" class="flex-1 py-3 text-[11px] font-black text-gray-500" onclick="toggleEffectiveness('right', 'off')">공격 상성</button>
+                    </div>
+                    <div id="eff-def-right" class="p-6 space-y-4"><div id="weakness-right" class="flex flex-wrap gap-2 justify-center"></div><div id="resistance-right" class="flex flex-wrap gap-2 justify-center"></div></div>
+                    <div id="eff-off-right" class="p-6 space-y-4 hidden"><div id="super-effective-right" class="flex flex-wrap gap-2 justify-center"></div><div id="not-effective-right" class="flex flex-wrap gap-2 justify-center"></div></div>
+                </div>
+            </section>
+        </main>
+
+        <section class="mt-20 bg-gray-800/40 p-12 rounded-[3.5rem] border border-gray-700/50">
+            <h3 class="text-center font-black text-3xl text-gray-300 mb-12 italic uppercase tracking-widest">Visual Stats Analysis</h3>
+            <div class="h-[500px] flex justify-center"><canvas id="radarChart"></canvas></div>
+        </section>
+
+        <section class="mt-12 bg-gray-950 p-10 rounded-[3.5rem] border border-gray-800 shadow-2xl">
+            <h3 class="text-center font-black text-3xl text-accent mb-12 italic uppercase tracking-widest">전 타입 상성 분석표</h3>
+            <div class="overflow-x-auto rounded-2xl border border-gray-800"><div id="type-chart-grid" class="min-w-[800px] grid grid-cols-[110px_repeat(18,1fr)] gap-px bg-gray-800"></div></div>
+        </section>
+    </div>
+
+    <div id="view-matcher" class="w-full max-w-7xl mx-auto hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-12">
+            <div class="bg-gray-800/60 p-10 rounded-[3rem] border border-neonLeft/20 shadow-2xl">
+                <h3 class="text-3xl font-black text-neonLeft mb-8 italic uppercase">내 파티</h3>
+                <div class="flex gap-2 mb-6 relative">
+                    <div class="relative flex-1">
+                        <input type="text" id="party-input-my" autocomplete="off" oninput="handleAutocompleteDebounced('party-my', this.value)" onkeypress="if(event.key==='Enter')addToParty('my')" class="w-full bg-gray-900 border border-gray-700 p-5 rounded-2xl outline-none focus:border-neonLeft" placeholder="포켓몬 이름 입력...">
+                        <div id="suggest-party-my" class="suggestion-list hidden"></div>
+                    </div>
+                    <button onclick="addToParty('my')" class="bg-neonLeft text-gray-900 px-8 rounded-2xl font-black transition-transform hover:scale-105">추가</button>
+                </div>
+                <div id="party-list-my" class="space-y-3 min-h-[300px]"></div>
+            </div>
+
+            <div class="bg-gray-800/60 p-10 rounded-[3rem] border border-neonRight/20 shadow-2xl">
+                <h3 class="text-3xl font-black text-neonRight mb-8 italic uppercase">상대 파티</h3>
+                <div class="flex gap-2 mb-6 relative">
+                    <div class="relative flex-1">
+                        <input type="text" id="party-input-opp" autocomplete="off" oninput="handleAutocompleteDebounced('party-opp', this.value)" onkeypress="if(event.key==='Enter')addToParty('opp')" class="w-full bg-gray-900 border border-gray-700 p-5 rounded-2xl outline-none focus:border-neonRight" placeholder="포켓몬 이름 입력...">
+                        <div id="suggest-party-opp" class="suggestion-list hidden"></div>
+                    </div>
+                    <button onclick="addToParty('opp')" class="bg-neonRight text-gray-900 px-8 rounded-2xl font-black transition-transform hover:scale-105">추가</button>
+                </div>
+                <div id="party-list-opp" class="space-y-3 min-h-[300px]"></div>
+            </div>
+        </div>
         
-        <section class="card-hover w-full lg:w-[45%] bg-gray-800/80 backdrop-blur-sm rounded-2xl p-6 border-t-4 border-neonLeft shadow-[0_0_30px_rgba(34,211,238,0.15)] relative">
-            <div class="absolute -right-20 -top-20 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none"></div>
-            
-            <div class="flex gap-2 mb-4 relative z-10">
-                <input type="text" id="input-left" class="w-full bg-gray-900 border border-gray-700 text-white px-4 py-3 rounded-lg focus:outline-none focus:border-neonLeft transition-colors placeholder-gray-500" placeholder="이름 또는 도감번호">
-                <button onclick="handleSearch('left')" class="bg-cyan-500 hover:bg-cyan-400 text-gray-900 px-6 py-3 rounded-lg font-bold tracking-wider transition-colors shadow-[0_0_15px_rgba(34,211,238,0.4)] whitespace-nowrap">검색</button>
-            </div>
-
-            <div class="h-64 flex justify-center items-center relative mb-4">
-                <div id="total-left" class="absolute top-0 left-0 bg-gradient-to-br from-yellow-300 to-yellow-600 text-gray-900 font-oswald font-black text-4xl px-3 py-2 rounded-xl border-2 border-yellow-200 shadow-[0_5px_15px_rgba(234,179,8,0.5)] z-20 hidden flex-col items-center leading-none">
-                    <span class="text-[10px] font-black tracking-widest opacity-80 mb-1">TOTAL</span>
-                    <span class="val"></span>
-                </div>
-                <img id="img-left" src="" alt="Pokemon" class="h-full object-contain relative z-10 drop-shadow-[0_15px_15px_rgba(0,0,0,0.7)] hidden transition-opacity duration-500">
-                <h2 id="name-left" class="absolute bottom-2 z-20 text-2xl md:text-3xl font-black text-white tracking-widest bg-black/60 backdrop-blur-sm px-6 py-2 rounded-full border border-gray-500 shadow-[0_4px_10px_rgba(0,0,0,0.8)] hidden"></h2>
-            </div>
-
-            <div id="types-left" class="flex justify-center gap-2 mb-3 relative z-10 min-h-[28px]"></div>
-            <div id="mega-container-left" class="flex flex-wrap justify-center gap-2 mb-4 min-h-[32px] relative z-10"></div>
-            
-            <div class="relative z-10 mb-4 bg-gray-900/50 p-3 rounded-xl border border-gray-700">
-                <div class="flex justify-center gap-2 mb-3">
-                    <button id="btn-def-left" class="text-xs px-4 py-1.5 rounded-full font-bold transition-all bg-white text-gray-900 shadow-[0_0_10px_rgba(255,255,255,0.5)]" onclick="toggleEffectiveness('left', 'def')">방어시 상성</button>
-                    <button id="btn-off-left" class="text-xs px-4 py-1.5 rounded-full font-bold transition-all bg-gray-800 text-gray-400 border border-gray-600" onclick="toggleEffectiveness('left', 'off')">공격시 상성</button>
-                </div>
-                
-                <div id="eff-def-left" class="space-y-2">
-                    <div id="weakness-left" class="flex flex-wrap justify-center gap-1.5 min-h-[24px]"></div>
-                    <div id="resistance-left" class="flex flex-wrap justify-center gap-1.5 min-h-[24px]"></div>
-                </div>
-
-                <div id="eff-off-left" class="space-y-2 hidden">
-                    <div id="super-effective-left" class="flex flex-wrap justify-center gap-1.5 min-h-[24px]"></div>
-                    <div id="not-effective-left" class="flex flex-wrap justify-center gap-1.5 min-h-[24px]"></div>
-                </div>
-            </div>
-
-            <div id="stats-left" class="space-y-4 relative z-10 font-bold mt-2"></div>
-        </section>
-
-        <div class="hidden lg:flex z-30 flex-shrink-0 absolute vs-container top-[40%] -translate-x-1/2 -translate-y-1/2">
-            <div class="w-28 h-28 bg-gray-900 rounded-full flex justify-center items-center shadow-[0_0_40px_rgba(0,0,0,0.8)] border-4 border-gray-800">
-                <span class="text-6xl font-oswald font-bold italic text-transparent bg-clip-text bg-gradient-to-br from-yellow-400 to-red-500 drop-shadow-lg pr-3">VS</span>
+        <div id="match-analysis" class="mt-12 bg-gray-900/80 p-12 rounded-[4rem] border border-accent/40 text-center shadow-2xl">
+            <h3 class="text-4xl font-black text-accent mb-10 italic uppercase">배틀 추천 결과</h3>
+            <div id="matcher-result-content">
+                <p class="text-gray-500 font-bold">파티를 구성하여 배틀 분석을 시작하세요.</p>
             </div>
         </div>
+    </div>
 
-        <section class="card-hover w-full lg:w-[45%] bg-gray-800/80 backdrop-blur-sm rounded-2xl p-6 border-t-4 border-neonRight shadow-[0_0_30px_rgba(217,70,239,0.15)] relative">
-            <div class="absolute -left-20 -top-20 w-64 h-64 bg-fuchsia-500/10 rounded-full blur-3xl pointer-events-none"></div>
-            
-            <div class="flex gap-2 mb-4 relative z-10">
-                <input type="text" id="input-right" class="w-full bg-gray-900 border border-gray-700 text-white px-4 py-3 rounded-lg focus:outline-none focus:border-neonRight transition-colors placeholder-gray-500" placeholder="이름 또는 도감번호">
-                <button onclick="handleSearch('right')" class="bg-fuchsia-500 hover:bg-fuchsia-400 text-gray-900 px-6 py-3 rounded-lg font-bold tracking-wider transition-colors shadow-[0_0_15px_rgba(217,70,239,0.4)] whitespace-nowrap">검색</button>
-            </div>
-
-            <div class="h-64 flex justify-center items-center relative mb-4">
-                <div id="total-right" class="absolute top-0 right-0 bg-gradient-to-br from-yellow-300 to-yellow-600 text-gray-900 font-oswald font-black text-4xl px-3 py-2 rounded-xl border-2 border-yellow-200 shadow-[0_5px_15px_rgba(234,179,8,0.5)] z-20 hidden flex-col items-center leading-none">
-                    <span class="text-[10px] font-black tracking-widest opacity-80 mb-1">TOTAL</span>
-                    <span class="val"></span>
-                </div>
-                <img id="img-right" src="" alt="Pokemon" class="h-full object-contain relative z-10 drop-shadow-[0_15px_15px_rgba(0,0,0,0.7)] hidden transition-opacity duration-500">
-                <h2 id="name-right" class="absolute bottom-2 z-20 text-2xl md:text-3xl font-black text-white tracking-widest bg-black/60 backdrop-blur-sm px-6 py-2 rounded-full border border-gray-500 shadow-[0_4px_10px_rgba(0,0,0,0.8)] hidden"></h2>
-            </div>
-
-            <div id="types-right" class="flex justify-center gap-2 mb-3 relative z-10 min-h-[28px]"></div>
-            <div id="mega-container-right" class="flex flex-wrap justify-center gap-2 mb-4 min-h-[32px] relative z-10"></div>
-            
-            <div class="relative z-10 mb-4 bg-gray-900/50 p-3 rounded-xl border border-gray-700">
-                <div class="flex justify-center gap-2 mb-3">
-                    <button id="btn-def-right" class="text-xs px-4 py-1.5 rounded-full font-bold transition-all bg-white text-gray-900 shadow-[0_0_10px_rgba(255,255,255,0.5)]" onclick="toggleEffectiveness('right', 'def')">방어시 상성</button>
-                    <button id="btn-off-right" class="text-xs px-4 py-1.5 rounded-full font-bold transition-all bg-gray-800 text-gray-400 border border-gray-600" onclick="toggleEffectiveness('right', 'off')">공격시 상성</button>
-                </div>
-                
-                <div id="eff-def-right" class="space-y-2">
-                    <div id="weakness-right" class="flex flex-wrap justify-center gap-1.5 min-h-[24px]"></div>
-                    <div id="resistance-right" class="flex flex-wrap justify-center gap-1.5 min-h-[24px]"></div>
-                </div>
-
-                <div id="eff-off-right" class="space-y-2 hidden">
-                    <div id="super-effective-right" class="flex flex-wrap justify-center gap-1.5 min-h-[24px]"></div>
-                    <div id="not-effective-right" class="flex flex-wrap justify-center gap-1.5 min-h-[24px]"></div>
-                </div>
-            </div>
-
-            <div id="stats-right" class="space-y-4 relative z-10 font-bold mt-2"></div>
-        </section>
-
-    </main>
-
-    <section class="w-full max-w-4xl mt-16 bg-gray-800/50 backdrop-blur-md p-8 rounded-3xl border border-gray-700/50 shadow-2xl relative z-10">
-        <h3 class="text-center text-2xl font-bold mb-4 text-gray-300 tracking-widest font-noto">방사형 스탯 분석</h3>
-        <div class="relative h-[400px] w-full flex justify-center">
-            <canvas id="radarChart"></canvas>
-        </div>
-    </section>
-
-    <footer class="mt-12 text-center relative z-10 mb-8">
-        <p class="text-gray-400 text-sm md:text-base bg-gray-800/50 px-6 py-3 rounded-full border border-gray-700/50 inline-block">
-            <span class="text-yellow-500 mr-2">⚠️</span>※ 본 데이터는 순수 종족값(Base Stats)이며, 노력치(EV) 및 개체값(IV) 등은 제외된 수치입니다.
+    <footer class="mt-24 text-center pb-16">
+        <p class="inline-block bg-gray-800/50 px-12 py-5 rounded-full border border-gray-700 font-bold text-gray-500 text-sm shadow-lg italic">
+            ※ 실시간 랭크 변화 및 성격/상태 이상 보정이 적용된 능력치입니다. (노력치/개체값 제외)
         </p>
     </footer>
 
     <script>
+        // --- 상수 및 데이터 (Constants & Data) ---
+        const STAT_IDX = { HP: 0, ATK: 1, DEF: 2, SPA: 3, SPD: 4, SPE: 5 };
+        const STAT_NAMES = ['체력', '공격', '방어', '특공', '특방', '스피드'];
+        const natures = { '고집': { plus: 1, minus: 3 }, '겁쟁이': { plus: 5, minus: 1 }, '명랑': { plus: 5, minus: 3 }, '조심': { plus: 3, minus: 1 }, '차분': { plus: 4, minus: 1 }, '대담': { plus: 2, minus: 1 }, '의젓': { plus: 3, minus: 2 }, '신중': { plus: 4, minus: 3 }, '무사태평': { plus: 2, minus: 5 } };
+        const typeInfo = { normal: { ko: '노말', color: '#A8A77A' }, fire: { ko: '불꽃', color: '#EE8130' }, water: { ko: '물', color: '#6390F0' }, electric: { ko: '전기', color: '#F7D02C' }, grass: { ko: '풀', color: '#7AC74C' }, ice: { ko: '얼음', color: '#96D9D6' }, fighting: { ko: '격투', color: '#C22E28' }, poison: { ko: '독', color: '#A33EA1' }, ground: { ko: '땅', color: '#E2BF65' }, flying: { ko: '비행', color: '#A98FF3' }, psychic: { ko: '에스퍼', color: '#F95587' }, bug: { ko: '벌레', color: '#A6B91A' }, rock: { ko: '바위', color: '#B6A136' }, ghost: { ko: '고스트', color: '#735797' }, dragon: { ko: '드래곤', color: '#6F35FC' }, dark: { ko: '악', color: '#705746' }, steel: { ko: '강철', color: '#B7B7CE' }, fairy: { ko: '페어리', color: '#D685AD' } };
+        const typeMatrix = { normal: { rock: 0.5, ghost: 0, steel: 0.5 }, fire: { fire: 0.5, water: 0.5, grass: 2, ice: 2, bug: 2, rock: 0.5, dragon: 0.5, steel: 2 }, water: { fire: 2, water: 0.5, grass: 0.5, ground: 2, rock: 2, dragon: 0.5 }, electric: { water: 2, electric: 0.5, grass: 0.5, ground: 0, flying: 2, dragon: 0.5 }, grass: { fire: 0.5, water: 2, grass: 0.5, poison: 0.5, ground: 2, flying: 0.5, bug: 0.5, rock: 2, dragon: 0.5, steel: 0.5 }, ice: { fire: 0.5, water: 0.5, grass: 2, ice: 0.5, ground: 2, flying: 2, dragon: 2, steel: 0.5 }, fighting: { normal: 2, ice: 2, poison: 0.5, flying: 0.5, psychic: 0.5, bug: 0.5, rock: 2, ghost: 0, dark: 2, steel: 2, fairy: 0.5 }, poison: { grass: 2, poison: 0.5, ground: 0.5, rock: 0.5, ghost: 0.5, steel: 0, fairy: 2 }, ground: { fire: 2, electric: 2, grass: 0.5, poison: 2, flying: 0, bug: 0.5, rock: 2, steel: 2 }, flying: { electric: 0.5, grass: 2, fighting: 2, bug: 2, rock: 0.5, steel: 0.5 }, psychic: { fighting: 2, poison: 2, psychic: 0.5, dark: 0, steel: 0.5 }, bug: { fire: 0.5, grass: 2, fighting: 0.5, poison: 0.5, flying: 0.5, psychic: 2, ghost: 0.5, dark: 2, steel: 0.5, fairy: 0.5 }, rock: { fire: 2, ice: 2, fighting: 0.5, ground: 0.5, flying: 2, bug: 2, steel: 0.5 }, ghost: { normal: 0, psychic: 2, ghost: 2, dark: 0.5 }, dragon: { dragon: 2, steel: 0.5, fairy: 0 }, dark: { fighting: 0.5, psychic: 2, ghost: 2, dark: 0.5, fairy: 0.5 }, steel: { fire: 0.5, water: 0.5, electric: 0.5, ice: 2, rock: 2, steel: 0.5, fairy: 2 }, fairy: { fire: 0.5, fighting: 2, poison: 0.5, dragon: 2, dark: 2, steel: 0.5 } };
+
+        const appState = {
+            left: { species: null, form: null, formName: null, stages: [0,0,0,0,0,0], mods: {burn:false, para:false, scarf:false}, abilities: [], isShiny: false, nature: 'none' },
+            right: { species: null, form: null, formName: null, stages: [0,0,0,0,0,0], mods: {burn:false, para:false, scarf:false}, abilities: [], isShiny: false, nature: 'none' },
+            myParty: [], oppParty: [], cache: {}, timers: {}
+        };
         let radarChart = null;
-        const currentData = { left: { name: 'Player 1', stats: [0,0,0,0,0,0] }, right: { name: 'Player 2', stats: [0,0,0,0,0,0] } };
-        const statNamesKo = ['체력', '공격', '방어', '특수공격', '특수방어', '스피드'];
-        const maxStat = 255; 
 
-        const typeInfo = {
-            normal: { ko: '노말', color: '#A8A77A' }, fire: { ko: '불꽃', color: '#EE8130' },
-            water: { ko: '물', color: '#6390F0' }, electric: { ko: '전기', color: '#F7D02C' },
-            grass: { ko: '풀', color: '#7AC74C' }, ice: { ko: '얼음', color: '#96D9D6' },
-            fighting: { ko: '격투', color: '#C22E28' }, poison: { ko: '독', color: '#A33EA1' },
-            ground: { ko: '땅', color: '#E2BF65' }, flying: { ko: '비행', color: '#A98FF3' },
-            psychic: { ko: '에스퍼', color: '#F95587' }, bug: { ko: '벌레', color: '#A6B91A' },
-            rock: { ko: '바위', color: '#B6A136' }, ghost: { ko: '고스트', color: '#735797' },
-            dragon: { ko: '드래곤', color: '#6F35FC' }, dark: { ko: '악', color: '#705746' },
-            steel: { ko: '강철', color: '#B7B7CE' }, fairy: { ko: '페어리', color: '#D685AD' }
-        };
-
-        const typeMatrix = {
-            normal: { fighting: 2, ghost: 0 },
-            fire: { water: 2, ground: 2, rock: 2, fire: 0.5, grass: 0.5, ice: 0.5, bug: 0.5, steel: 0.5, fairy: 0.5 },
-            water: { electric: 2, grass: 2, fire: 0.5, water: 0.5, ice: 0.5, steel: 0.5 },
-            electric: { ground: 2, electric: 0.5, flying: 0.5, steel: 0.5 },
-            grass: { fire: 2, ice: 2, poison: 2, flying: 2, bug: 2, water: 0.5, electric: 0.5, grass: 0.5, ground: 0.5 },
-            ice: { fire: 2, fighting: 2, rock: 2, steel: 2, ice: 0.5 },
-            fighting: { flying: 2, psychic: 2, fairy: 2, bug: 0.5, rock: 0.5, dark: 0.5 },
-            poison: { ground: 2, psychic: 2, fighting: 0.5, poison: 0.5, bug: 0.5, grass: 0.5, fairy: 0.5 },
-            ground: { water: 2, grass: 2, ice: 2, poison: 0.5, rock: 0.5, electric: 0 },
-            flying: { electric: 2, ice: 2, rock: 2, grass: 0.5, fighting: 0.5, bug: 0.5, ground: 0 },
-            psychic: { bug: 2, ghost: 2, dark: 2, fighting: 0.5, psychic: 0.5 },
-            bug: { fire: 2, flying: 2, rock: 2, fighting: 0.5, ground: 0.5, grass: 0.5 },
-            rock: { water: 2, grass: 2, fighting: 2, ground: 2, steel: 2, normal: 0.5, fire: 0.5, poison: 0.5, flying: 0.5 },
-            ghost: { ghost: 2, dark: 2, poison: 0.5, bug: 0.5, normal: 0, fighting: 0 },
-            dragon: { ice: 2, dragon: 2, fairy: 2, fire: 0.5, water: 0.5, electric: 0.5, grass: 0.5 },
-            dark: { fighting: 2, bug: 2, fairy: 2, ghost: 0.5, dark: 0.5, psychic: 0 },
-            steel: { fire: 2, fighting: 2, ground: 2, normal: 0.5, grass: 0.5, ice: 0.5, flying: 0.5, psychic: 0.5, bug: 0.5, rock: 0.5, dragon: 0.5, steel: 0.5, fairy: 0.5, poison: 0 },
-            fairy: { poison: 2, steel: 2, fighting: 0.5, bug: 0.5, dark: 0.5, dragon: 0 }
-        };
-
-        function calculateDefensiveEffectiveness(types) {
-            const effectiveness = {};
-            Object.keys(typeInfo).forEach(t => effectiveness[t] = 1);
-            
-            types.forEach(t => {
-                Object.keys(typeMatrix).forEach(attacker => {
-                    if (typeMatrix[attacker][t] !== undefined) effectiveness[attacker] *= typeMatrix[attacker][t];
-                });
-            });
-
-            const results = { x4: [], x2: [], x05: [], x025: [], x0: [] };
-            for (const [type, mult] of Object.entries(effectiveness)) {
-                if (mult === 4) results.x4.push(type);
-                else if (mult === 2) results.x2.push(type);
-                else if (mult === 0.5) results.x05.push(type);
-                else if (mult === 0.25) results.x025.push(type);
-                else if (mult === 0) results.x0.push(type);
-            }
-            return results;
+        // --- 유틸리티 함수 (Utility Functions) ---
+        function showToast(message) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.innerText = message;
+            container.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
         }
 
-        function calculateOffensiveEffectiveness(types) {
-            const bestMultiplier = {};
-            Object.keys(typeInfo).forEach(defType => bestMultiplier[defType] = 0);
-
-            types.forEach(atkType => {
-                Object.keys(typeInfo).forEach(defType => {
-                    const mult = typeMatrix[atkType][defType] !== undefined ? typeMatrix[atkType][defType] : 1;
-                    if (mult > bestMultiplier[defType]) bestMultiplier[defType] = mult; 
-                });
-            });
-
-            const results = { x2: [], x05: [], x0: [] };
-            for (const [defType, mult] of Object.entries(bestMultiplier)) {
-                if (mult >= 2) results.x2.push(defType); 
-                else if (mult === 0.5) results.x05.push(defType); 
-                else if (mult === 0) results.x0.push(defType); 
+        function calculateFinalStat(base, idx, sideObj) {
+            let val = base;
+            const stage = sideObj.stages[idx];
+            val = Math.floor(val * (stage >= 0 ? (2 + stage) / 2 : 2 / (2 - stage)));
+            const nature = natures[sideObj.nature];
+            if (nature) {
+                if (nature.plus === idx) val = Math.floor(val * 1.1);
+                if (nature.minus === idx) val = Math.floor(val * 0.9);
             }
-            return results;
+            if (idx === STAT_IDX.ATK && sideObj.mods.burn) val = Math.floor(val * 0.5);
+            if (idx === STAT_IDX.SPE) {
+                if (sideObj.mods.para) val = Math.floor(val * 0.5);
+                if (sideObj.mods.scarf) val = Math.floor(val * 1.5);
+            }
+            return val;
         }
 
-        function toggleEffectiveness(side, mode) {
-            const defBtn = document.getElementById(`btn-def-${side}`);
-            const offBtn = document.getElementById(`btn-off-${side}`);
-            const defDiv = document.getElementById(`eff-def-${side}`);
-            const offDiv = document.getElementById(`eff-off-${side}`);
-
-            const activeClass = "bg-white text-gray-900 shadow-[0_0_10px_rgba(255,255,255,0.5)]";
-            const inactiveClass = "bg-gray-800 text-gray-400 border border-gray-600";
-            
-            defBtn.className = `text-xs px-4 py-1.5 rounded-full font-bold transition-all ${mode === 'def' ? activeClass : inactiveClass}`;
-            offBtn.className = `text-xs px-4 py-1.5 rounded-full font-bold transition-all ${mode === 'off' ? activeClass : inactiveClass}`;
-
-            if (mode === 'def') {
-                defDiv.classList.remove('hidden');
-                offDiv.classList.add('hidden');
-            } else {
-                defDiv.classList.add('hidden');
-                offDiv.classList.remove('hidden');
-            }
+        // --- 검색 및 자동완성 (Search & Autocomplete) ---
+        function handleAutocompleteDebounced(side, val) {
+            clearTimeout(appState.timers[side]);
+            appState.timers[side] = setTimeout(() => handleAutocomplete(side, val), 200);
         }
 
-        async function fetchPokemonCore(query) {
-            let pokemonIdOrName = query;
-            let koreanName = query;
+        async function handleAutocomplete(side, val) {
+            const listId = side.startsWith('party') ? `suggest-${side}` : `suggest-${side}`;
+            const listEl = document.getElementById(listId);
+            if(!val || val.length < 1) { listEl.classList.add('hidden'); return; }
+            const gql = `query($n: String!){pokemon_v2_pokemonspeciesname(where:{name:{_like:$n}}, limit:8){name, pokemon_species_id}}`;
             try {
-                const isKorean = /[ㄱ-ㅎ|ㅏ-ㅣ|가-힣]/.test(query);
-                if (isKorean) {
-                    const gqlQuery = `query($name: String!) { pokemon_v2_pokemonspeciesname(where: {name: {_eq: $name}, pokemon_v2_language: {name: {_eq: "ko"}}}) { pokemon_species_id } }`;
-                    const gqlResponse = await fetch('https://beta.pokeapi.co/graphql/v1beta', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query: gqlQuery, variables: { name: query } }) });
-                    const gqlData = await gqlResponse.json();
-                    if (!gqlData.data || gqlData.data.pokemon_v2_pokemonspeciesname.length === 0) throw new Error("Not found");
-                    pokemonIdOrName = gqlData.data.pokemon_v2_pokemonspeciesname[0].pokemon_species_id;
-                }
-                const response = await fetch(`https://pokeapi.co/api/v2/pokemon/${pokemonIdOrName}`);
-                const baseData = await response.json();
-                const speciesResponse = await fetch(baseData.species.url);
-                const speciesData = await speciesResponse.json();
-                if (!isKorean) {
-                    const koNameObj = speciesData.names.find(n => n.language.name === 'ko');
-                    koreanName = koNameObj ? koNameObj.name : baseData.name.toUpperCase();
-                }
-                return { baseData, speciesData, koreanName };
-            } catch (error) {
-                alert(`"${query}" 포켓몬을 찾을 수 없습니다.`);
-                return null;
-            }
+                const res = await fetch('https://beta.pokeapi.co/graphql/v1beta', {method:'POST', body:JSON.stringify({query:gql, variables:{n:`%${val}%` }})});
+                const json = await res.json();
+                const matches = json.data.pokemon_v2_pokemonspeciesname;
+                if(matches.length > 0) {
+                    listEl.innerHTML = matches.map(m => `<div class="suggestion-item" onclick="selectSuggestion('${side}', '${m.pokemon_species_id}')">${m.name}</div>`).join('');
+                    listEl.classList.remove('hidden');
+                } else listEl.classList.add('hidden');
+            } catch(e) { listEl.classList.add('hidden'); }
         }
 
-        function getMegaNameKo(baseNameKo, engName) {
-            if (engName.includes('-mega-x')) return `메가 ${baseNameKo} X`;
-            if (engName.includes('-mega-y')) return `메가 ${baseNameKo} Y`;
-            if (engName.includes('-mega')) return `메가 ${baseNameKo}`;
-            if (engName.includes('-primal')) return `원시 ${baseNameKo}`;
-            return baseNameKo;
-        }
-
-        function setupMegaButtons(side, speciesData, baseKoreanName) {
-            const container = document.getElementById(`mega-container-${side}`);
-            container.innerHTML = '';
-            const forms = speciesData.varieties.filter(v => v.is_default || v.pokemon.name.includes('-mega') || v.pokemon.name.includes('-primal'));
-            if (forms.length > 1) {
-                forms.forEach((form, index) => {
-                    const btn = document.createElement('button');
-                    let formNameKo = getMegaNameKo(baseKoreanName, form.pokemon.name);
-                    const baseClasses = "px-4 py-1 text-xs font-bold rounded-full transition-all duration-300 border focus:outline-none uppercase tracking-tighter";
-                    const inactiveClasses = "bg-gray-800 text-gray-400 border-gray-600 hover:bg-gray-700 hover:text-white";
-                    const activeClasses = "bg-white text-gray-900 border-white shadow-[0_0_10px_rgba(255,255,255,0.8)]";
-                    btn.className = `${baseClasses} ${index === 0 ? activeClasses : inactiveClasses}`;
-                    btn.innerText = form.is_default ? "기본" : formNameKo.replace(baseKoreanName, '').trim();
-                    btn.onclick = async () => {
-                        Array.from(container.children).forEach(c => c.className = `${baseClasses} ${inactiveClasses}`);
-                        btn.className = `${baseClasses} ${activeClasses}`;
-                        const res = await fetch(form.pokemon.url);
-                        renderPokemonData(side, await res.json(), form.is_default ? baseKoreanName : formNameKo);
-                    };
-                    container.appendChild(btn);
-                });
-            }
-        }
-
-        async function handleSearch(side) {
-            const inputEl = document.getElementById(`input-${side}`);
-            const query = inputEl.value;
-            if (!query) return;
-            const button = inputEl.nextElementSibling;
-            button.innerText = "...";
-            const result = await fetchPokemonCore(query.trim().toLowerCase());
-            if (result) {
-                setupMegaButtons(side, result.speciesData, result.koreanName);
-                renderPokemonData(side, result.baseData, result.koreanName);
-            }
-            button.innerText = "검색";
-            inputEl.value = ''; 
-        }
-
-        function renderPokemonData(side, data, displayName) {
-            const imgEl = document.getElementById(`img-${side}`);
-            imgEl.src = data.sprites.other['official-artwork'].front_default || data.sprites.other.home.front_default || data.sprites.front_default;
-            imgEl.classList.remove('hidden');
-
-            const nameEl = document.getElementById(`name-${side}`);
-            nameEl.innerText = displayName;
-            nameEl.classList.remove('hidden');
-
-            const stats = data.stats.map(s => s.base_stat);
-            const totalStats = stats.reduce((sum, val) => sum + val, 0);
-            const totalEl = document.getElementById(`total-${side}`);
-            totalEl.querySelector('.val').innerText = totalStats;
-            totalEl.classList.remove('hidden');
-            totalEl.classList.add('flex');
-
-            const typesContainer = document.getElementById(`types-${side}`);
-            typesContainer.innerHTML = '';
-            const typeNames = data.types.map(t => t.type.name);
-            typeNames.forEach(t => {
-                const info = typeInfo[t];
-                typesContainer.innerHTML += `<span class="text-crisp px-3 py-1 text-sm rounded-md font-bold text-white border border-white/20 shadow-sm" style="background-color: ${info.color}">${info.ko}</span>`;
-            });
-
-            // --- 1. 방어시 상성 (Defending) 렌더링 ---
-            const defEff = calculateDefensiveEffectiveness(typeNames);
-            const weaknessContainer = document.getElementById(`weakness-${side}`);
-            const resistanceContainer = document.getElementById(`resistance-${side}`);
-            weaknessContainer.innerHTML = ''; resistanceContainer.innerHTML = '';
-
-            if (defEff.x4.length > 0 || defEff.x2.length > 0) {
-                defEff.x4.forEach(t => weaknessContainer.innerHTML += `<span class="px-2 py-1 text-xs rounded-md font-black text-white flex items-center gap-1.5 border-2 border-red-500 text-crisp" style="background-color: ${typeInfo[t].color}">${typeInfo[t].ko} <span class="bg-red-600 px-1.5 rounded-sm">x4</span></span>`);
-                defEff.x2.forEach(t => weaknessContainer.innerHTML += `<span class="px-2 py-1 text-xs rounded-md font-bold text-white flex items-center gap-1.5 border border-white/40 text-crisp" style="background-color: ${typeInfo[t].color}">${typeInfo[t].ko} <span class="bg-gray-900/60 px-1.5 rounded-sm">x2</span></span>`);
-            } else {
-                weaknessContainer.innerHTML = `<span class="text-xs text-gray-400 font-bold">약점 없음</span>`;
-            }
-
-            if (defEff.x05.length > 0 || defEff.x025.length > 0 || defEff.x0.length > 0) {
-                defEff.x0.forEach(t => resistanceContainer.innerHTML += `<span class="px-2 py-1 text-xs rounded-md font-bold text-white flex items-center gap-1.5 border border-gray-400 text-crisp" style="background-color: ${typeInfo[t].color}">${typeInfo[t].ko} <span class="bg-gray-800 px-1.5 rounded-sm text-white">x0</span></span>`);
-                defEff.x025.forEach(t => resistanceContainer.innerHTML += `<span class="px-2 py-1 text-xs rounded-md font-bold text-white flex items-center gap-1.5 border border-blue-400 text-crisp" style="background-color: ${typeInfo[t].color}">${typeInfo[t].ko} <span class="bg-blue-900/80 px-1.5 rounded-sm">x0.25</span></span>`);
-                defEff.x05.forEach(t => resistanceContainer.innerHTML += `<span class="px-2 py-1 text-xs rounded-md font-bold text-white flex items-center gap-1.5 border border-white/20 text-crisp" style="background-color: ${typeInfo[t].color}">${typeInfo[t].ko} <span class="bg-blue-800/60 px-1.5 rounded-sm">x0.5</span></span>`);
-            }
-
-            // --- 2. 공격시 상성 (Attacking) 렌더링 ---
-            const offEff = calculateOffensiveEffectiveness(typeNames);
-            const superEffContainer = document.getElementById(`super-effective-${side}`);
-            const notEffContainer = document.getElementById(`not-effective-${side}`);
-            superEffContainer.innerHTML = ''; notEffContainer.innerHTML = '';
-
-            if (offEff.x2.length > 0) {
-                offEff.x2.forEach(t => superEffContainer.innerHTML += `<span class="px-2 py-1 text-xs rounded-md font-black text-white flex items-center gap-1.5 border-2 border-green-400 text-crisp" style="background-color: ${typeInfo[t].color}">${typeInfo[t].ko} <span class="bg-green-700 px-1.5 rounded-sm">x2</span></span>`);
-            } else {
-                superEffContainer.innerHTML = `<span class="text-xs text-gray-400 font-bold">찌를 수 있는 약점 없음</span>`;
-            }
-
-            if (offEff.x05.length > 0 || offEff.x0.length > 0) {
-                offEff.x0.forEach(t => notEffContainer.innerHTML += `<span class="px-2 py-1 text-xs rounded-md font-bold text-white flex items-center gap-1.5 border border-gray-400 text-crisp" style="background-color: ${typeInfo[t].color}">${typeInfo[t].ko} <span class="bg-gray-800 px-1.5 rounded-sm text-white">x0</span></span>`);
-                offEff.x05.forEach(t => notEffContainer.innerHTML += `<span class="px-2 py-1 text-xs rounded-md font-bold text-white flex items-center gap-1.5 border border-white/30 text-crisp" style="background-color: ${typeInfo[t].color}">${typeInfo[t].ko} <span class="bg-red-900/80 px-1.5 rounded-sm">x0.5</span></span>`);
-            } else {
-                notEffContainer.innerHTML = `<span class="text-xs text-gray-400 font-bold">모든 타입에 타점 보유</span>`;
-            }
-
-            // Stats Bars Rendering
-            currentData[side].name = displayName;
-            currentData[side].stats = stats;
-            const statsContainer = document.getElementById(`stats-${side}`);
-            statsContainer.innerHTML = ''; 
-            const colorClass = side === 'left' ? 'bg-cyan-400 shadow-[0_0_10px_#22d3ee]' : 'bg-fuchsia-500 shadow-[0_0_10px_#d946ef]';
-
-            stats.forEach((val, index) => {
-                const percentage = Math.min((val / maxStat) * 100, 100);
-                const statRow = document.createElement('div');
-                statRow.className = 'flex items-center justify-between text-sm';
-                statRow.innerHTML = `
-                    <div class="w-24 text-gray-300 text-xs md:text-sm font-bold truncate pr-2">${statNamesKo[index]}</div>
-                    <div class="flex-1 mx-2 bg-gray-900 h-3 rounded-full overflow-hidden border border-gray-700">
-                        <div class="h-full ${colorClass} stat-bar-fill rounded-full" style="width: 0%"></div>
-                    </div>
-                    <div class="w-8 text-right text-white font-oswald font-bold">${val}</div>`;
-                statsContainer.appendChild(statRow);
-                setTimeout(() => { statRow.querySelector('.stat-bar-fill').style.width = `${percentage}%`; }, 50);
-            });
-            
-            toggleEffectiveness(side, 'def');
-            updateChart();
-        }
-
-        function updateChart() {
-            const ctx = document.getElementById('radarChart').getContext('2d');
-            const datasetLeft = { label: currentData.left.name, data: currentData.left.stats, backgroundColor: 'rgba(34, 211, 238, 0.2)', borderColor: '#22d3ee', pointBackgroundColor: '#22d3ee', pointBorderColor: '#fff', borderWidth: 2 };
-            const datasetRight = { label: currentData.right.name, data: currentData.right.stats, backgroundColor: 'rgba(217, 70, 239, 0.2)', borderColor: '#d946ef', pointBackgroundColor: '#d946ef', pointBorderColor: '#fff', borderWidth: 2 };
-
-            if (radarChart) {
-                radarChart.data.datasets[0] = datasetLeft;
-                radarChart.data.datasets[1] = datasetRight;
-                radarChart.update();
-            } else {
-                Chart.defaults.font.family = "'Noto Sans KR', sans-serif";
-                radarChart = new Chart(ctx, {
-                    type: 'radar',
-                    data: { labels: statNamesKo, datasets: [datasetLeft, datasetRight] },
-                    options: {
-                        responsive: true, maintainAspectRatio: false,
-                        plugins: { legend: { labels: { color: '#fff', font: { size: 14, weight: 'bold' } } } },
-                        scales: { r: { angleLines: { color: 'rgba(255, 255, 255, 0.1)' }, grid: { color: 'rgba(255, 255, 255, 0.1)' }, pointLabels: { color: '#9ca3af', font: { size: 12, weight: 'bold' } }, ticks: { display: false, min: 0, max: 200 } } }
+        async function selectSuggestion(side, id) {
+            if (side.startsWith('party-')) {
+                const partySide = side.replace('party-', '');
+                const res = await fetchPokemonWithCache(id);
+                if (res) {
+                    if(appState[`${partySide}Party`].length < 6) {
+                        appState[`${partySide}Party`].push(res);
+                        renderParties();
+                        if (appState.myParty.length > 0 && appState.oppParty.length > 0) analyzeMatchup();
                     }
-                });
+                }
+                document.getElementById(`party-input-${partySide}`).value = '';
+            } else {
+                handleSearch(side, id);
             }
+            closeAllSuggestions();
         }
 
-        document.getElementById('input-left').addEventListener('keypress', e => { if (e.key === 'Enter') handleSearch('left'); });
-        document.getElementById('input-right').addEventListener('keypress', e => { if (e.key === 'Enter') handleSearch('right'); });
+        function closeAllSuggestions() { document.querySelectorAll('.suggestion-list').forEach(el => el.classList.add('hidden')); }
+
+        async function handleSearch(side, query) {
+            if(!query) return;
+            let finalQuery = query.toString().toLowerCase().trim();
+            if(!appState.cache[finalQuery]) {
+                const gql = `query($n: String!){pokemon_v2_pokemonspeciesname(where:{name:{_eq:$n}}){pokemon_species_id}}`;
+                try {
+                    const gRes = await fetch('https://beta.pokeapi.co/graphql/v1beta', {method:'POST', body:JSON.stringify({query:gql, variables:{n:finalQuery}})});
+                    const gJson = await gRes.json();
+                    if(gJson.data.pokemon_v2_pokemonspeciesname.length > 0) finalQuery = gJson.data.pokemon_v2_pokemonspeciesname[0].pokemon_species_id;
+                } catch(e) {}
+            }
+            const res = await fetchPokemonWithCache(finalQuery);
+            if(res) {
+                appState[side] = { ...appState[side], species: res.species, form: res.base, formName: res.base.name, abilities: res.abilities, stages: [0,0,0,0,0,0], mods: {burn:false, para:false, scarf:false}, nature: 'none' };
+                setupFormButtons(side); renderPokemonData(side);
+            }
+            const input = document.getElementById(`input-${side}`); if(input) input.value = '';
+            closeAllSuggestions();
+        }
+
+        // --- 데이터 가져오기 (Data Fetching) ---
+        async function fetchPokemonWithCache(id) { 
+            if(appState.cache[id]) return appState.cache[id]; 
+            const data = await fetchPokemon(id); 
+            if(data) appState.cache[id] = data; 
+            return data; 
+        }
+
+        async function fetchPokemon(id) { 
+            try { 
+                const baseRes = await fetch(`https://pokeapi.co/api/v2/pokemon/${id}`);
+                if (!baseRes.ok) throw new Error('포켓몬 데이터를 찾을 수 없습니다.');
+                const base = await baseRes.json(); 
+                const species = await (await fetch(base.species.url)).json(); 
+                const abilities = await Promise.all(base.abilities.map(async a => { 
+                    try {
+                        const detail = await (await fetch(a.ability.url)).json(); 
+                        const nameObj = detail.names.find(n => n.language.name === 'ko'); 
+                        const descObj = detail.flavor_text_entries.find(e => e.language.name === 'ko') || detail.flavor_text_entries.find(e => e.language.name === 'en'); 
+                        return { name: nameObj ? nameObj.name : a.ability.name, desc: descObj ? descObj.flavor_text : "설명 데이터 없음" }; 
+                    } catch(e) { return { name: a.ability.name, desc: "상세 정보를 불러올 수 없습니다." }; }
+                })); 
+                return { base, species, abilities }; 
+            } catch(e) { 
+                showToast(`⚠️ 에러: ${e.message}`);
+                return null; 
+            } 
+        }
+
+        // --- 렌더링 및 UI 조작 (Rendering & UI) ---
+        function renderPokemonData(side) { 
+            const sideObj = appState[side]; 
+            const data = sideObj.form; 
+            if(!data) return; 
+
+            const imgEl = document.getElementById(`img-${side}`); 
+            imgEl.src = sideObj.isShiny ? (data.sprites.other['official-artwork'].front_shiny || data.sprites.front_shiny) : (data.sprites.other['official-artwork'].front_default || data.sprites.front_default); 
+            imgEl.classList.remove('hidden'); 
+
+            document.getElementById(`name-${side}`).innerText = sideObj.species.names.find(n => n.language.name === 'ko').name; 
+            document.getElementById(`name-${side}`).classList.remove('hidden'); 
+            document.getElementById(`types-${side}`).innerHTML = data.types.map(tk => `<span class="px-5 py-1.5 text-sm rounded-full font-black text-crisp shadow-md" style="background-color:${typeInfo[tk.type.name].color}">${typeInfo[tk.type.name].ko}</span>`).join(''); 
+            document.getElementById(`abilities-${side}`).innerHTML = sideObj.abilities.map(a => `<div class="ability-node"><span class="px-3 py-1 text-[11px] bg-gray-700/80 rounded-lg text-gray-300 font-bold border border-gray-600 hover:bg-gray-600 transition-all">${a.name}</span><div class="ability-tooltip">${a.desc}</div></div>`).join(''); 
+            
+            const baseStats = data.stats.map(s => s.base_stat); 
+            document.getElementById(`total-${side}`).querySelector('.val').innerText = baseStats.reduce((a,b)=>a+b,0); 
+            document.getElementById(`total-${side}`).classList.remove('hidden'); 
+
+            document.getElementById(`stats-${side}`).innerHTML = baseStats.map((v, i) => { 
+                let finalVal = calculateFinalStat(v, i, sideObj);
+                let colorClass = "text-gray-500"; 
+                let valColor = ""; 
+
+                const nat = natures[sideObj.nature];
+                if (nat) {
+                    if (nat.plus === i) { colorClass = "text-orange-400 font-black"; valColor = "text-orange-400"; }
+                    if (nat.minus === i) { colorClass = "text-cyan-400 font-black"; valColor = "text-cyan-400"; }
+                }
+                if (finalVal !== v && !valColor) valColor = "text-accent";
+
+                const rank = sideObj.stages[i]; 
+                return `<div class="flex items-center gap-3 text-sm"><div class="w-16 text-[9px] uppercase tracking-tighter transition-colors ${colorClass}">${STAT_NAMES[i]}</div><div class="flex gap-1 items-center"><button onclick="setStage('${side}', ${i}, -1)" class="rank-btn">-</button><span class="w-7 text-center text-[10px] font-black ${rank > 0 ? 'text-green-400' : rank < 0 ? 'text-red-400' : 'text-gray-600'}">${rank !== 0 ? (rank>0?'+'+rank:rank) : ''}</span><button onclick="setStage('${side}', ${i}, 1)" class="rank-btn">+</button></div><div class="flex-1 bg-gray-900 h-2 rounded-full overflow-hidden border border-gray-700"><div class="h-full ${side==='left'?'bg-neonLeft':'bg-neonRight'} stat-bar-fill" style="width:${Math.min(100, (finalVal/255)*100)}%"></div></div><div class="w-12 text-right font-oswald text-sm ${valColor}">${finalVal}</div></div>`; 
+            }).join(''); 
+            renderEffectivenessUI(side, data.types.map(tk => tk.type.name)); 
+            updateChart(); 
+        }
+
+        function setStage(side, statIdx, delta) { appState[side].stages[statIdx] = Math.max(-6, Math.min(6, appState[side].stages[statIdx] + delta)); renderPokemonData(side); }
+        function toggleMod(side, mod) { appState[side].mods[mod] = !appState[side].mods[mod]; document.getElementById(`mod-${side}-${mod}`).classList.toggle(mod === 'burn' ? 'burn-active' : 'mod-active', appState[side].mods[mod]); renderPokemonData(side); }
+        function toggleShiny(side) { appState[side].isShiny = !appState[side].isShiny; renderPokemonData(side); }
+        function playCry(side) { if(!appState[side].form) return; new Audio(`https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/${appState[side].form.id}.ogg`).play(); }
+        function updateNature(side, val) { appState[side].nature = val; renderPokemonData(side); }
+        function switchTab(t) { appState.tab = t; document.getElementById('view-vs').classList.toggle('hidden', t !== 'vs'); document.getElementById('view-matcher').classList.toggle('hidden', t !== 'matcher'); document.getElementById('tab-vs').className = `pb-2 text-xl font-black border-b-4 uppercase italic ${t==='vs'?'border-accent text-accent':'border-transparent text-gray-500'}`; document.getElementById('tab-matcher').className = `pb-2 text-xl font-black border-b-4 uppercase italic ${t==='matcher'?'border-accent text-accent':'border-transparent text-gray-500'}`; }
+        function toggleEffectiveness(side, mode) { document.getElementById(`btn-def-${side}`).className = `flex-1 py-3 text-[11px] font-black ${mode==='def'?'bg-white text-black shadow-lg':'text-gray-500'}`; document.getElementById(`btn-off-${side}`).className = `flex-1 py-3 text-[11px] font-black ${mode==='off'?'bg-white text-black shadow-lg':'text-gray-500'}`; document.getElementById(`eff-def-${side}`).classList.toggle('hidden', mode !== 'def'); document.getElementById(`eff-off-${side}`).classList.toggle('hidden', mode !== 'off'); }
+
+        // --- 상성 및 매칭 로직 (Effectiveness & Matching) ---
+        function setupFormButtons(side) { const container = document.getElementById(`mega-container-${side}`); container.innerHTML = ''; const forms = appState[side].species.varieties; const formMap = { mega: '메가진화', 'mega-x': '메가진화X', 'mega-y': '메가진화Y', gmax: '거다이맥스', alola: '알로라폼', galar: '가라르폼', hisui: '히스이폼', paldea: '팔데아폼', primal: '원시회귀' }; if(forms.length > 1) { forms.forEach(f => { const btn = document.createElement('button'); btn.className = `px-3 py-1.5 text-[10px] font-bold rounded-lg border transition-all ${f.pokemon.name===appState[side].formName?'bg-white text-black border-white shadow-lg':'bg-gray-700 text-gray-400 border-gray-600 hover:text-white'}`; let label = f.is_default ? "기본" : (formMap[f.pokemon.name.replace(appState[side].species.name + '-', '')] || "기타"); btn.innerText = label; btn.onclick = () => handleSearch(side, f.pokemon.name); container.appendChild(btn); }); } }
+        function renderEffectivenessUI(side, typeNames) { const def = calcDefensive(typeNames); const off = calcOffensive(typeNames); document.getElementById(`weakness-${side}`).innerHTML = [...def.x4.map(k=>badge(k,'x4','border-red-500')), ...def.x2.map(k=>badge(k,'x2','border-gray-600'))].join('') || `<span class="text-[10px] text-gray-600 font-bold">약점 없음</span>`; document.getElementById(`resistance-${side}`).innerHTML = [...def.x0.map(k=>badge(k,'x0','border-white')), ...def.x025.map(k=>badge(k,'x0.25','border-blue-400')), ...def.x05.map(k=>badge(k,'x0.5','border-gray-800'))].join(''); document.getElementById(`super-effective-${side}`).innerHTML = off.x2.map(k=>badge(k,'x2','border-green-500')).join('') || `<span class="text-[10px] text-gray-600 font-bold">유리한 상성 없음</span>`; document.getElementById(`not-effective-${side}`).innerHTML = [...off.x05.map(k=>badge(k,'x0.5','border-red-500/30')), ...off.x0.map(k=>badge(k,'x0','border-black'))].join(''); }
+        function badge(k, v, c) { return `<span class="px-2 py-0.5 text-[9px] rounded font-black border ${c}" style="background-color:${typeInfo[k].color}">${typeInfo[k].ko} <span class="bg-black/20 px-1 rounded-sm">${v}</span></span>`; }
+        function calcDefensive(ts) { const eff = {}; Object.keys(typeInfo).forEach(t => eff[t] = 1); Object.keys(typeMatrix).forEach(atk => { ts.forEach(def => { eff[atk] *= (typeMatrix[atk][def] || 1); }); }); const r = { x4:[], x2:[], x05:[], x025:[], x0:[] }; for(let k in eff) { if(eff[k]>=4) r.x4.push(k); else if(eff[k]===2) r.x2.push(k); else if(eff[k]===0.5) r.x05.push(k); else if(eff[k]===0.25) r.x025.push(k); else if(eff[k]===0) r.x0.push(k); } return r; }
+        function calcOffensive(ts) { const bM = {}; Object.keys(typeInfo).forEach(t => bM[t] = 0); ts.forEach(atk => { Object.keys(typeInfo).forEach(def => { const m = typeMatrix[atk][def] || 1; if(m > bM[def]) bM[def] = m; }); }); const r = { x2:[], x05:[], x0:[] }; for(let k in bM) { if(bM[k]===2) r.x2.push(k); else if(bM[k]===0.5) r.x05.push(k); else if(bM[k]===0) r.x0.push(k); } return r; }
+
+        // --- 파티 매처 (Party Matcher) ---
+        async function addToParty(side) {
+            const input = document.getElementById(`party-input-${side}`);
+            let query = input.value.trim();
+            if (!query || appState[`${side}Party`].length >= 6) return;
+            const res = await fetchPokemonWithCache(query.toLowerCase());
+            if (res) {
+                appState[`${side}Party`].push(res);
+                renderParties();
+                if (appState.myParty.length > 0 && appState.oppParty.length > 0) analyzeMatchup();
+            }
+            input.value = '';
+        }
+
+        function analyzeMatchup() {
+            const resBox = document.getElementById('matcher-result-content');
+            if(appState.myParty.length === 0 || appState.oppParty.length === 0) { resBox.innerHTML = `<p class="text-gray-500 font-bold">파티를 구성하여 배틀 분석을 시작하세요.</p>`; return; }
+            const scores = appState.myParty.map(myP => {
+                let total = 0; appState.oppParty.forEach(oppP => { 
+                    const myT = myP.base.types.map(t => t.type.name); const oppT = oppP.base.types.map(t => t.type.name); 
+                    let atk = 0; myT.forEach(mt => { oppT.forEach(ot => { const m = typeMatrix[mt]?.[ot] || 1; if(m >= 2) atk += 2; if(m === 0) atk -= 3; }); }); 
+                    let def = 0; oppT.forEach(ot => { myT.forEach(mt => { const m = typeMatrix[ot]?.[mt] || 1; if(m >= 2) def += 2; }); }); 
+                    total += (atk - def); 
+                });
+                return { pokemon: myP, score: total };
+            });
+            scores.sort((a,b) => b.score - a.score); const best = scores[0];
+            resBox.innerHTML = `<div class="flex flex-col items-center mb-10"><div class="text-accent font-black text-sm mb-2 uppercase animate-pulse">추천 엔트리</div><img src="${best.pokemon.base.sprites.other['official-artwork'].front_default}" class="w-40 h-40 drop-shadow-2xl"><div class="text-2xl font-black mt-2">${best.pokemon.species.names.find(n=>n.language.name==='ko').name}</div></div><div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">${scores.map(s => `<div class="bg-gray-800 p-4 rounded-3xl border ${s === best ? 'border-accent' : 'border-gray-700'} flex items-center gap-4"><img src="${s.pokemon.base.sprites.front_default}" class="w-12 h-12"><div class="text-left"><div class="text-xs font-black truncate w-24">${s.pokemon.species.names.find(n=>n.language.name==='ko').name}</div><div class="text-[10px] ${s.score >= 0 ? 'text-green-400' : 'text-red-400'} font-black">Score: ${s.score.toFixed(1)}</div></div></div>`).join('')}</div>`;
+        }
+
+        function renderParties() { ['my', 'opp'].forEach(side => { document.getElementById(`party-list-${side}`).innerHTML = appState[`${side}Party`].map((p, i) => `<div class="bg-gray-950/80 rounded-2xl p-4 border border-gray-700 flex items-center justify-between shadow-lg"><div class="flex items-center gap-4"><img src="${p.base.sprites.front_default}" class="w-12 h-12"><div class="text-sm font-black">${p.species.names.find(n=>n.language.name==='ko').name}</div></div><button onclick="appState['${side}Party'].splice(${i},1);renderParties();analyzeMatchup();" class="text-red-400 font-black px-4 py-1 rounded-lg hover:bg-red-500/10 transition-colors">삭제</button></div>`).join(''); }); }
+
+        // --- 기타 공통 (Charts & Global) ---
+        function renderTypeChart() { const grid = document.getElementById('type-chart-grid'); const types = Object.keys(typeInfo); let html = `<div class="bg-gray-950 p-3 text-[10px] flex items-center justify-center text-gray-600 font-black border-b border-r border-gray-800 uppercase italic">Atk \ Def</div>`; types.forEach(t => html += `<div class="p-1 flex items-center justify-center text-[10px] font-black text-white" style="background-color:${typeInfo[t].color}">${typeInfo[t].ko.slice(0,2)}</div>`); types.forEach(atk => { html += `<div class="p-1 text-[10px] font-black text-white flex items-center justify-center" style="background-color:${typeInfo[atk].color}">${typeInfo[atk].ko.slice(0,2)}</div>`; types.forEach(def => { const m = typeMatrix[atk]?.[def] || 1; const cls = m === 2 ? "bg-green-500/20 text-green-400 font-bold" : m === 0.5 ? "bg-red-500/20 text-red-400 font-bold" : m === 0 ? "bg-black text-white font-black" : "bg-gray-900/40 text-gray-600"; html += `<div class="flex items-center justify-center text-[10px] border-b border-r border-gray-800/50 ${cls}">${m === 1 ? '' : m === 0 ? '0' : m}</div>`; }); }); grid.innerHTML = html; }
+        function updateChart() { if(!appState.left.form || !appState.right.form) return; const data = { labels: STAT_NAMES, datasets: [{ label: 'Left', data: appState.left.form.stats.map(s=>s.base_stat), borderColor: '#22d3ee', backgroundColor: 'rgba(34,211,238,0.15)', borderWidth: 4, pointRadius: 2 }, { label: 'Right', data: appState.right.form.stats.map(s=>s.base_stat), borderColor: '#d946ef', backgroundColor: 'rgba(217,70,239,0.15)', borderWidth: 4, pointRadius: 2 }] }; if(radarChart) { radarChart.data = data; radarChart.update('none'); } else { radarChart = new Chart(document.getElementById('radarChart'), { type: 'radar', data: data, options: { scales: { r: { min:0, max:200, ticks: { display: false }, pointLabels: { color: '#888', font: { size: 12, weight: 'bold' } } } }, plugins: { legend: { display: false } }, responsive: true, maintainAspectRatio: false } }); } }
+        async function handleRandomMatch() { await Promise.all([handleSearch('left', Math.floor(Math.random()*1010)+1), handleSearch('right', Math.floor(Math.random()*1010)+1)]); }
 
         window.onload = async () => {
-            const leftResult = await fetchPokemonCore('리자몽');
-            if (leftResult) {
-                setupMegaButtons('left', leftResult.speciesData, leftResult.koreanName);
-                renderPokemonData('left', leftResult.baseData, leftResult.koreanName);
-            }
-            const rightResult = await fetchPokemonCore('거북왕');
-            if (rightResult) {
-                setupMegaButtons('right', rightResult.speciesData, rightResult.koreanName);
-                renderPokemonData('right', rightResult.baseData, rightResult.koreanName);
-            }
+            const sels = [document.getElementById('nature-left'), document.getElementById('nature-right')];
+            sels.forEach(sel => { sel.innerHTML = '<option value="none">성격: 보정 없음</option>'; Object.keys(natures).forEach(n => { const opt = document.createElement('option'); opt.value = n; opt.innerText = n; sel.appendChild(opt); }); });
+            renderTypeChart();
+            await Promise.all([handleSearch('left', '6'), handleSearch('right', '9')]);
         };
     </script>
 </body>
